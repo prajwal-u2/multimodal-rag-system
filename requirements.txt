@@ -1,0 +1,10 @@
+PyMuPDF
+sentence-transformers
+faiss-cpu
+Pillow
+torchvision
+transformers
+tqdm
+streamlit
+pandas
+scikit-learn
