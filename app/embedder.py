@@ -29,8 +29,10 @@ class Embedder:
                 max_length=77
             )
             with torch.no_grad():
-                embedding = self.model.get_text_features(**inputs)
-            embeddings.append(embedding.squeeze().numpy())
+                text_out = self.model.text_model(**inputs)
+                # pooler_output is the CLS/EOS token, then project to 512-dim CLIP space
+                embedding = self.model.text_projection(text_out.pooler_output)
+            embeddings.append(embedding[0].detach().numpy())
 
         return np.array(embeddings)
 
@@ -45,9 +47,10 @@ class Embedder:
             inputs = self.processor(images=image, return_tensors="pt")
 
             with torch.no_grad():
-                embedding = self.model.get_image_features(**inputs)
-
-            embeddings.append(embedding.squeeze().numpy())
+                vision_out = self.model.vision_model(**inputs)
+                # pooler_output is the CLS token, then project to 512-dim CLIP space
+                embedding = self.model.visual_projection(vision_out.pooler_output)
+            embeddings.append(embedding[0].detach().numpy())
 
         return np.array(embeddings)
 

@@ -37,10 +37,10 @@ class Retriever:
             max_length=77
         )
         with torch.no_grad():
-            query_vec = self.model.get_text_features(**inputs)
+            text_out = self.model.text_model(**inputs)
+            query_vec = self.model.text_projection(text_out.pooler_output)
 
-        # convert to numpy and normalize - same as we did at index time
-        query_vec = query_vec.squeeze().numpy().astype("float32")
+        query_vec = query_vec[0].detach().numpy().astype("float32")
         query_vec = query_vec.reshape(1, -1)  # faiss expects shape (1, 512)
         faiss.normalize_L2(query_vec)
 

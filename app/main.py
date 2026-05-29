@@ -6,6 +6,8 @@ from chunker import Chunker
 from embedder import Embedder
 from indexer import Indexer
 from retriever import Retriever
+from reranker import Reranker
+from generator import Generator
 
 EMBEDDINGS_DIR = os.path.join(os.path.dirname(__file__), "..", "embeddings")
 
@@ -29,23 +31,35 @@ def run_ingestion():
     print("\n ingestion complete!")
 
 
-def run_retrieval(query, k=5):
-    print(f"\n--- RETRIEVAL ---")
+def run_retrieval(query, k=15, top_k=5):
+    print(f"\n--- RETRIEVAL + RERANKING ---")
     print(f"query: '{query}'")
 
+    # retrieve top 15 with CLIP
     retriever = Retriever()
     results = retriever.retrieve(query, k=k)
 
-    print(f"\nTop {k} results:\n")
-    for i, r in enumerate(results):
-        print(f"[{i+1}] score={r['score']:.3f} | type={r['type']} | file={r['file']} | page={r['page']}")
+    # rerank down to top 5 with cross-encoder
+    reranker = Reranker()
+    reranked = reranker.rerank(query, results, top_k=top_k)
+
+    print(f"\nTop {top_k} results after reranking:\n")
+    for i, r in enumerate(reranked):
+        print(f"[{i+1}] rerank_score={r['rerank_score']:.3f} | clip_score={r['score']:.3f} | file={r['file']} | page={r['page']}")
         if r["type"] == "text":
-            print(f"     {r['content'][:200]}...")
+            print(f"     {r['content']}")
         elif r["type"] == "image":
             print(f"     image path: {r['content']}")
         print()
 
-    return results
+    # generate answer from reranked chunks
+    generator = Generator()
+    answer = generator.generate(query, reranked)
+
+    print(f"\n--- ANSWER ---")
+    print(answer)
+
+    return reranked
 
 
 if __name__ == "__main__":
@@ -63,7 +77,9 @@ if __name__ == "__main__":
         "how does IP addressing work?",
         "what is a routing table?",
         "explain subnetting",
+        "Distance Vector Algorithm explain",
+        "explain How MAC Address works"
     ]
 
     for query in queries:
-        run_retrieval(query, k=3)
+        run_retrieval(query, k=15, top_k=5)
