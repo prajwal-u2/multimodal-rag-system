@@ -1,8 +1,8 @@
 PyMuPDF
-ollama
 openai
 python-dotenv
-langchain-openai
+fastapi
+uvicorn
 sentence-transformers
 faiss-cpu
 Pillow

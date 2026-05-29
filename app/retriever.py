@@ -54,4 +54,20 @@ class Retriever:
             result["score"] = float(D[0][i])  # attach similarity score
             results.append(result)
 
+        # find image chunks from the same pages as retrieved text chunks
+        # same page = same slide = image is relevant
+        retrieved_pages = {(r["file"], r["page"]) for r in results if r["type"] == "text"}
+        image_chunks = [
+            m for m in self.metadata
+            if m["type"] == "image" and (m["file"], m["page"]) in retrieved_pages
+        ]
+
+        # add images that aren't already in results
+        existing = {(r["file"], r["page"], r["type"]) for r in results}
+        for img in image_chunks:
+            if (img["file"], img["page"], "image") not in existing:
+                img = img.copy()
+                img["score"] = 0.0  # no CLIP score since not retrieved directly
+                results.append(img)
+
         return results

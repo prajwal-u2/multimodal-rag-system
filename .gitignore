@@ -216,3 +216,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# generated files - do not commit
+chunks/
+embeddings/
+data/

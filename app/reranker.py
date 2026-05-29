@@ -24,6 +24,10 @@ class Reranker:
 
         reranked = sorted(text_results, key=lambda x: x["rerank_score"], reverse=True)
 
-        # take top_k text results, add back image results at the end
-        # always pass all image results to generator for multimodal context
-        return reranked[:top_k] + image_results
+        top_text = reranked[:top_k]
+
+        # only keep images from the same pages as the top reranked text chunks
+        top_pages = {(r["file"], r["page"]) for r in top_text}
+        filtered_images = [r for r in image_results if (r["file"], r["page"]) in top_pages]
+
+        return top_text + filtered_images

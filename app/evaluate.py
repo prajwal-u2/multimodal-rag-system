@@ -35,15 +35,14 @@ def cosine_similarity(a, b):
     return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))
 
 
-def best_chunk_similarity(model, gt_embedding, chunks):
-    # find the most similar chunk to the ground truth
+def best_text_similarity(model, gt_embedding, chunks):
+    # compare GT only against text chunks
     text_chunks = [c["content"] for c in chunks if c["type"] == "text"]
     if not text_chunks:
-        return 0.0
-
-    chunk_embeddings = model.encode(text_chunks)
-    similarities = [cosine_similarity(gt_embedding, ce) for ce in chunk_embeddings]
-    return max(similarities)
+        return 0.0, 0
+    embeddings = model.encode(text_chunks)
+    similarities = [cosine_similarity(gt_embedding, e) for e in embeddings]
+    return max(similarities), len(text_chunks)
 
 
 def run_evaluation():
@@ -53,39 +52,46 @@ def run_evaluation():
     retriever = Retriever()
     reranker = Reranker()
 
-    print("\n" + "="*70)
-    print(f"{'Question':<40} {'Without':>10} {'With':>10} {'Diff':>8}")
-    print("="*70)
+    header = f"{'Question':<38} {'No Rerank':>10} {'Reranked':>10} {'Diff':>8} {'Chunks':>12}"
+    print("\n" + "="*78)
+    print(header)
+    print("="*78)
 
-    scores_without, scores_with = [], []
+    all_no_rerank, all_reranked = [], []
 
     for case in TEST_CASES:
         q = case["question"]
         gt = case["ground_truth"]
-        gt_embedding = model.encode(gt)
+        gt_emb = model.encode(gt)
 
-        # without reranker
+        # without reranker - top 5 from CLIP
         raw = retriever.retrieve(q, k=5)
-        score_without = best_chunk_similarity(model, gt_embedding, raw)
+        score_no_rerank, _ = best_text_similarity(model, gt_emb, raw)
 
-        # with reranker
+        # with reranker - top 15 from CLIP reranked to 5 + matching images
         reranked = reranker.rerank(q, retriever.retrieve(q, k=15), top_k=5)
-        score_with = best_chunk_similarity(model, gt_embedding, reranked)
+        score_reranked, _ = best_text_similarity(model, gt_emb, reranked)
 
-        diff = score_with - score_without
+        diff = score_reranked - score_no_rerank
         diff_str = f"+{diff:.3f}" if diff >= 0 else f"{diff:.3f}"
 
-        print(f"{q[:40]:<40} {score_without:>10.3f} {score_with:>10.3f} {diff_str:>8}")
+        n_text = sum(1 for c in reranked if c["type"] == "text")
+        n_img = sum(1 for c in reranked if c["type"] == "image")
+        print(f"{q[:38]:<38} {score_no_rerank:>10.3f} {score_reranked:>10.3f} {diff_str:>8} text={n_text},img={n_img}")
 
-        scores_without.append(score_without)
-        scores_with.append(score_with)
+        all_no_rerank.append(score_no_rerank)
+        all_reranked.append(score_reranked)
 
-    print("-"*70)
-    avg_without = sum(scores_without) / len(scores_without)
-    avg_with = sum(scores_with) / len(scores_with)
-    diff = avg_with - avg_without
+    print("-"*78)
+    avg_no = sum(all_no_rerank) / len(all_no_rerank)
+    avg_re = sum(all_reranked) / len(all_reranked)
+    diff = avg_re - avg_no
     diff_str = f"+{diff:.3f}" if diff >= 0 else f"{diff:.3f}"
-    print(f"{'AVERAGE':<40} {avg_without:>10.3f} {avg_with:>10.3f} {diff_str:>8}")
+    print(f"{'AVERAGE':<38} {avg_no:>10.3f} {avg_re:>10.3f} {diff_str:>8}")
+
+    print("\nColumns:")
+    print("  No Rerank = top 5 from CLIP (text similarity scored)")
+    print("  Reranked  = top 15 from CLIP reranked to 5 + matching slide images")
 
 
 if __name__ == "__main__":
